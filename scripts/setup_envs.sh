@@ -22,6 +22,11 @@ TORCH_INDEX="${TORCH_INDEX:-https://download.pytorch.org/whl/cu124}"
 SPATIALLM_MODE="${SPATIALLM_MODE:-auto}"   # auto | conda | docker
 export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-9.0}"   # H100/H200 = sm_90
 export MAX_JOBS="${MAX_JOBS:-16}"
+# the CUDA 12.4 toolkit is ~3.5 GB from conda.anaconda.org: retry instead of failing on a dropped connection
+export CONDA_REMOTE_READ_TIMEOUT_SECS="${CONDA_REMOTE_READ_TIMEOUT_SECS:-600}"
+export CONDA_REMOTE_CONNECT_TIMEOUT_SECS="${CONDA_REMOTE_CONNECT_TIMEOUT_SECS:-60}"
+export CONDA_REMOTE_MAX_RETRIES="${CONDA_REMOTE_MAX_RETRIES:-10}"
+export CONDA_FETCH_THREADS="${CONDA_FETCH_THREADS:-2}"
 
 command -v conda >/dev/null || { echo "conda not found (install Miniforge first)"; exit 1; }
 CONDA_BASE="$(conda info --base)"
@@ -56,8 +61,12 @@ setup_app() {
 setup_mapanything() {
   conda create -y -n innoconnect-mapanything python=3.12
   conda activate innoconnect-mapanything
-  pip install torch torchvision --index-url "$TORCH_INDEX"
-  pip install -e third_party/map-anything          # official README: pip install -e .
+  # torchaudio too: uniception requires it, and a torchaudio from PyPI would drag
+  # torch up to the newest (CUDA 13) build. Pin all three for the editable install.
+  pip install torch torchvision torchaudio --index-url "$TORCH_INDEX"
+  pip freeze | grep -E '^(torch|torchvision|torchaudio)==' > /tmp/innoconnect-torch-pin.txt
+  pip install -e third_party/map-anything -c /tmp/innoconnect-torch-pin.txt   # official README: pip install -e .
+  python -c "import torch; print('mapanything env torch', torch.__version__, 'cuda', torch.version.cuda)"
   conda deactivate
 }
 
