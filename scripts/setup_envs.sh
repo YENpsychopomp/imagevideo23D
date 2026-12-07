@@ -101,11 +101,21 @@ setup_spatiallm_conda() {
   conda activate innoconnect-spatiallm
   # official README steps (third_party/SpatialLM/README.md "Installation")
   conda install -y -c nvidia/label/cuda-12.4.0 cuda-toolkit conda-forge::sparsehash
+  # CUDA extensions build against the conda toolkit (nvcc) and the env's sparsehash headers
+  export CUDA_HOME="$CONDA_PREFIX"
+  export CPATH="$CONDA_PREFIX/include${CPATH:+:$CPATH}"
   pushd third_party/SpatialLM >/dev/null
   pip install poetry && poetry config virtualenvs.create false --local
   retry 5 poetry install
-  poe install-torchsparse      # SpatialLM1.0 dependency (spec: torchsparse)
-  poe install-sonata           # SpatialLM1.1 dependency: flash-attn, torch-scatter, spconv
+  pip install ninja wheel
+  # = `poe install-torchsparse` (SpatialLM1.0 dep, spec: torchsparse), but with
+  # --no-build-isolation: its setup.py imports torch, which an isolated build env lacks
+  python -c "import torchsparse" 2>/dev/null && echo "torchsparse already installed" || \
+    retry 3 pip install --no-build-isolation git+https://github.com/mit-han-lab/torchsparse.git
+  # SpatialLM1.1 deps (Sonata encoder): flash-attn, torch-scatter, spconv
+  python -c "import flash_attn, torch_scatter, spconv" 2>/dev/null && echo "sonata deps already installed" || \
+    retry 3 poe install-sonata
+  python -c "import torch, torchsparse, flash_attn, torch_scatter, spconv; print('spatiallm env torch', torch.__version__, 'cuda', torch.version.cuda, 'ok')"
   popd >/dev/null
   pip install pyyaml
   conda deactivate
