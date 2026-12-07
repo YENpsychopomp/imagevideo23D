@@ -1,0 +1,7 @@
+{
+  "name": "innoconnect-3d-demo-frontend",
+  "private": true,
+  "description": "Only used to vendor three.js into app/static/vendor (no bundler, no CDN).",
+  "dependencies": { "three": "0.171.0" },
+  "scripts": { "vendor": "bash scripts/vendor_three.sh" }
+}

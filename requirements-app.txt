@@ -1,0 +1,17 @@
+# env "app": stage 1 / 3 / 5 + web server (no torch)
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+pyyaml>=6.0
+numpy>=1.26
+scipy>=1.11
+open3d>=0.18
+trimesh>=4.4
+shapely>=2.0
+mapbox-earcut>=1.0
+networkx>=3.0
+opencv-python-headless>=4.9
+pillow>=10.0
+pillow-heif>=0.16
+matplotlib>=3.8
+huggingface_hub>=0.24

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>InnoConnect · 住家 3D 平面圖</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <!-- three.js is served from this machine (app/static/vendor), never from a CDN -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/static/vendor/three/build/three.module.js",
+      "three/addons/": "/static/vendor/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">InnoConnect</span>
+      <span class="brand-sub">住家 3D 平面圖</span>
+    </a>
+    <span class="local-badge" title="所有運算都在這台主機上完成">本機處理 · 不連外網</span>
+  </header>
+
+  <!-- ===================== upload / progress ===================== -->
+  <main id="view-upload" class="view">
+    <section class="card upload-card">
+      <h1>上傳住家照片或影片</h1>
+      <p class="lead">繞房間拍一段 30–60 秒的影片效果最好；也可以上傳多張照片，或照片與影片混合。</p>
+
+      <label id="dropzone" class="dropzone" tabindex="0">
+        <input id="file-input" type="file" multiple
+               accept="image/jpeg,image/png,image/webp,.heic,.heif,video/mp4,video/quicktime,.mov,.mp4">
+        <span class="dz-icon" aria-hidden="true"></span>
+        <span class="dz-title">拖放檔案到這裡，或<u>點選選擇檔案</u></span>
+        <span class="dz-hint">照片：JPG · PNG · WEBP · HEIC　影片：MP4 · MOV</span>
+      </label>
+
+      <ul id="file-list" class="file-list"></ul>
+      <p id="single-hint" class="hint hidden">只上傳了 1 張照片：只會重建拍到的範圍，產生局部模型。</p>
+
+      <div class="actions">
+        <button id="btn-clear" class="btn ghost" disabled>清除</button>
+        <button id="btn-submit" class="btn primary" disabled>開始產生 3D 平面圖</button>
+      </div>
+    </section>
+
+    <section id="progress-card" class="card progress-card hidden" aria-live="polite">
+      <div class="progress-head">
+        <h2 id="progress-title">處理中</h2>
+        <span id="progress-pct" class="pct">0%</span>
+      </div>
+      <div class="bar"><div id="bar-fill" class="bar-fill"></div></div>
+      <ol id="steps" class="steps"></ol>
+      <div id="job-warnings" class="notice warn hidden"></div>
+      <div id="job-error" class="notice error hidden"></div>
+      <div class="actions">
+        <a id="btn-log" class="btn ghost hidden" target="_blank">查看 log</a>
+        <a id="btn-open" class="btn primary hidden">開啟 3D 檢視</a>
+      </div>
+    </section>
+
+    <section class="card jobs-card">
+      <h2>已完成的模型</h2>
+      <ul id="job-list" class="job-list"><li class="muted">讀取中…</li></ul>
+    </section>
+  </main>
+
+  <!-- ============================ viewer ============================ -->
+  <main id="view-viewer" class="view viewer hidden">
+    <div id="canvas-wrap" class="canvas-wrap"></div>
+
+    <div class="panel tools">
+      <div class="group">
+        <span class="group-label">視角</span>
+        <div class="seg">
+          <button data-view="top" class="seg-btn">俯視</button>
+          <button data-view="oblique" class="seg-btn active">斜視 45°</button>
+          <button data-view="reset" class="seg-btn">重設</button>
+        </div>
+      </div>
+      <div class="group">
+        <label class="group-label" for="cut">牆高剖切 <span id="cut-val" class="val"></span></label>
+        <input id="cut" type="range" min="1" max="2.7" step="0.05" value="2.7">
+      </div>
+      <div class="group toggles">
+        <label class="toggle"><input id="t-labels" type="checkbox" checked><span></span>房名標籤</label>
+        <label class="toggle"><input id="t-furniture" type="checkbox" checked><span></span>家具家電</label>
+        <label class="toggle"><input id="t-points" type="checkbox"><span></span>原始點雲</label>
+      </div>
+      <div class="group">
+        <a id="btn-download" class="btn primary block" download>下載 GLB</a>
+        <a href="#/" class="btn ghost block">上傳新的</a>
+      </div>
+    </div>
+
+    <aside class="panel side">
+      <div id="viewer-warnings" class="notice warn hidden"></div>
+      <section id="info" class="info">
+        <h3>物件資訊</h3>
+        <p class="muted" id="info-empty">點選家具或家電查看尺寸</p>
+        <dl id="info-body" class="hidden">
+          <dt>類別</dt><dd id="info-cat"></dd>
+          <dt>尺寸</dt><dd id="info-size"></dd>
+          <dt>所在空間</dt><dd id="info-room"></dd>
+        </dl>
+      </section>
+      <section class="rooms">
+        <h3>空間</h3>
+        <ul id="room-list"></ul>
+      </section>
+    </aside>
+
+    <div id="loading" class="loading"><div class="spinner"></div><span>載入模型中…</span></div>
+    <p class="help">拖曳旋轉 · 滾輪/雙指縮放 · 右鍵/雙指拖曳平移</p>
+  </main>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

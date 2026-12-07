@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Build the three environments (target: Linux + NVIDIA GPU) and write config.local.yaml.
+#
+#   bash scripts/setup_envs.sh                 # all envs
+#   bash scripts/setup_envs.sh app             # only one: app | mapanything | spatiallm
+#   SPATIALLM_MODE=docker bash scripts/setup_envs.sh spatiallm   # force the container build
+#
+# Envs (conda):
+#   innoconnect-app          python 3.11, no torch       -> stage 1/3/5 + web
+#   innoconnect-mapanything  python 3.12, torch cu124    -> stage 2
+#   innoconnect-spatiallm    python 3.11, torch 2.4.1 + CUDA 12.4, torchsparse, sonata deps -> stage 4
+# torchsparse / flash-attn need nvcc. If the host has no CUDA toolkit (no nvcc), the
+# spatiallm env is built inside nvidia/cuda:12.4.1-devel (docker/spatiallm.Dockerfile)
+# and stage 4 runs through scripts/spatiallm_docker.sh.
+#
+# Network is needed here (pip / conda / git). It is NOT needed at runtime.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+WHAT="${1:-all}"
+TORCH_INDEX="${TORCH_INDEX:-https://download.pytorch.org/whl/cu124}"
+SPATIALLM_MODE="${SPATIALLM_MODE:-auto}"   # auto | conda | docker
+export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-9.0}"   # H100/H200 = sm_90
+export MAX_JOBS="${MAX_JOBS:-16}"
+
+command -v conda >/dev/null || { echo "conda not found (install Miniforge first)"; exit 1; }
+CONDA_BASE="$(conda info --base)"
+# shellcheck disable=SC1091
+source "$CONDA_BASE/etc/profile.d/conda.sh"
+envpy() { echo "$CONDA_BASE/envs/$1/bin/python"; }
+
+# ---------------------------------------------------------------- repos ----
+MAPANYTHING_COMMIT=3d10cf7a3016fc0f9bb13a071ee66c47b10be0d9
+SPATIALLM_COMMIT=8913c44d84a450c53e9340b13317f8cf7144a738
+clone() {  # url dir commit
+  if [ ! -d "third_party/$2/.git" ]; then
+    git clone https://github.com/$1.git "third_party/$2"
+    git -C "third_party/$2" checkout -q "$3" || echo "(commit $3 not found, staying on default branch)"
+  fi
+}
+mkdir -p third_party
+clone facebookresearch/map-anything map-anything "$MAPANYTHING_COMMIT"
+clone manycore-research/SpatialLM SpatialLM "$SPATIALLM_COMMIT"
+
+# ------------------------------------------------------------------ app ----
+setup_app() {
+  conda create -y -n innoconnect-app python=3.11
+  conda activate innoconnect-app
+  pip install -r requirements-app.txt
+  conda deactivate
+  # three.js for the page (copied into app/static/vendor, served locally)
+  if command -v npm >/dev/null; then bash scripts/vendor_three.sh; else echo "npm not found: app/static/vendor/three must already exist"; fi
+}
+
+# ---------------------------------------------------------- mapanything ----
+setup_mapanything() {
+  conda create -y -n innoconnect-mapanything python=3.12
+  conda activate innoconnect-mapanything
+  pip install torch torchvision --index-url "$TORCH_INDEX"
+  pip install -e third_party/map-anything          # official README: pip install -e .
+  conda deactivate
+}
+
+# ------------------------------------------------------------ spatiallm ----
+setup_spatiallm_conda() {
+  conda create -y -n innoconnect-spatiallm python=3.11
+  conda activate innoconnect-spatiallm
+  # official README steps (third_party/SpatialLM/README.md "Installation")
+  conda install -y -c nvidia/label/cuda-12.4.0 cuda-toolkit conda-forge::sparsehash
+  pushd third_party/SpatialLM >/dev/null
+  pip install poetry && poetry config virtualenvs.create false --local
+  poetry install
+  poe install-torchsparse      # SpatialLM1.0 dependency (spec: torchsparse)
+  poe install-sonata           # SpatialLM1.1 dependency: flash-attn, torch-scatter, spconv
+  popd >/dev/null
+  pip install pyyaml
+  conda deactivate
+}
+
+setup_spatiallm_docker() {
+  command -v docker >/dev/null || { echo "docker not found and no nvcc on the host"; exit 1; }
+  docker build -f docker/spatiallm.Dockerfile -t innoconnect-spatiallm:latest \
+    --build-arg TORCH_CUDA_ARCH_LIST="$TORCH_CUDA_ARCH_LIST" .
+}
+
+SPATIALLM_PY=""
+setup_spatiallm() {
+  local mode="$SPATIALLM_MODE"
+  if [ "$mode" = auto ]; then
+    if command -v nvcc >/dev/null; then mode=conda; else mode=docker; fi
+    echo "spatiallm env: host nvcc $(command -v nvcc >/dev/null && echo found || echo missing) -> $mode"
+  fi
+  if [ "$mode" = conda ]; then
+    setup_spatiallm_conda
+    SPATIALLM_PY="$(envpy innoconnect-spatiallm)"
+  else
+    setup_spatiallm_docker
+    SPATIALLM_PY="bash scripts/spatiallm_docker.sh"
+  fi
+}
+
+case "$WHAT" in
+  app) setup_app ;;
+  mapanything) setup_mapanything ;;
+  spatiallm) setup_spatiallm ;;
+  all) setup_app; setup_mapanything; setup_spatiallm ;;
+  *) echo "unknown target $WHAT"; exit 2 ;;
+esac
+
+# -------------------------------------------------------- config.local ----
+LOCAL=config.local.yaml
+touch "$LOCAL"
+setkey() {  # key value
+  grep -v "^$1:" "$LOCAL" > "$LOCAL.tmp" || true
+  echo "$1: \"$2\"" >> "$LOCAL.tmp"
+  mv "$LOCAL.tmp" "$LOCAL"
+}
+[ -x "$(envpy innoconnect-mapanything)" ] && setkey mapanything_python "$(envpy innoconnect-mapanything)"
+if [ -n "$SPATIALLM_PY" ]; then setkey spatiallm_python "$SPATIALLM_PY";
+elif [ -x "$(envpy innoconnect-spatiallm)" ]; then setkey spatiallm_python "$(envpy innoconnect-spatiallm)"; fi
+echo "---- $LOCAL ----"; cat "$LOCAL"
+echo "next: $(envpy innoconnect-app) scripts/download_models.py"

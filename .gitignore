@@ -1,0 +1,16 @@
+runs/
+node_modules/
+.venv*/
+__pycache__/
+*.pyc
+config.local.yaml
+.DS_Store
+# cloned by scripts/setup_envs.sh (pinned commits)
+third_party/map-anything/
+third_party/SpatialLM/
+samples/*
+!samples/.gitkeep
+assets/*.glb
+
+# local editor / agent config (machine-specific paths)
+.claude/

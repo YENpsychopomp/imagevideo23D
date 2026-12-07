@@ -1,0 +1,55 @@
+# InnoConnect 3D demo configuration.
+# Every key can be overridden by an environment variable with the same name in
+# UPPER_CASE (e.g. GPU_ID=3, LABEL_LANG=en, MAX_FRAMES=80).
+# Machine-specific values (python paths of the envs) may also go in
+# config.local.yaml next to this file; scripts/setup_envs.sh writes it.
+
+# ---- paths ---------------------------------------------------------------
+model_root: /data/innoconnect          # models/, hf/, torch/, datasets/ live here
+runs_dir: runs                         # relative to the project root, or absolute
+
+# ---- GPU -----------------------------------------------------------------
+gpu_id: "0"                            # exported as CUDA_VISIBLE_DEVICES for stage 2 and 4
+min_free_gpu_mem_gb: 20                # warn when the chosen GPU has less free memory
+
+# ---- python interpreters of the three envs ------------------------------
+# A command string (split shell-style). For a dockerised SpatialLM env use
+# "bash scripts/spatiallm_docker.sh".
+mapanything_python: python             # overridden by config.local.yaml
+spatiallm_python: python
+
+# ---- stage 1: frames -----------------------------------------------------
+max_frames: 120                        # total frames from all videos
+max_photos: 200
+video_fps: 3
+blur_drop_ratio: 0.3                   # drop the blurriest 30 %
+dedup_threshold: 2.5                   # mean abs diff of 32x32 grey thumbnails (0-255)
+frame_long_side: 1024
+
+# ---- stage 2: MapAnything ------------------------------------------------
+mapanything_model: facebook/map-anything-apache   # facebook/map-anything is CC-BY-NC (research only)
+conf_percentile: 15
+recon_max_points: 6000000              # random subsample of the fused cloud
+
+# ---- stage 3: alignment --------------------------------------------------
+default_ceiling: 2.7
+ceiling_min: 2.2
+ceiling_max: 3.5
+voxel_size: 0.015
+viewer_max_points: 500000
+
+# ---- stage 4: SpatialLM --------------------------------------------------
+spatiallm_model: manycore-research/SpatialLM1.1-Qwen-0.5B
+spatiallm_detect_type: all             # all = walls + doors + windows + boxes
+spatiallm_seed: 42
+wall_snap_dist: 0.10
+
+# ---- stage 5: scene ------------------------------------------------------
+wall_thickness: 0.12
+window_sill_height: 0.9
+min_room_area: 1.5
+label_lang: zh                         # zh | en
+
+# ---- web -----------------------------------------------------------------
+host: 0.0.0.0
+port: 8000
