@@ -126,29 +126,13 @@ class JobRunner:
             raise PipelineError(f"{what} 失敗（exit {rc}）。" + (hint or f"最後的訊息：{last[-300:]}"))
 
     def gpu_check(self) -> None:
-        if not shutil.which("nvidia-smi"):
-            self.log("nvidia-smi not found; skipping GPU check")
-            return
-        try:
-            out = subprocess.run(
-                ["nvidia-smi", "--query-gpu=index,name,memory.used,memory.total,utilization.gpu",
-                 "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=20).stdout
-        except Exception as e:
-            self.log(f"nvidia-smi failed: {e}")
-            return
-        self.log("nvidia-smi:\n" + out.strip())
-        ids = [s.strip() for s in self.cfg["gpu_id"].split(",")]
-        for line in out.strip().splitlines():
-            f = [x.strip() for x in line.split(",")]
-            if len(f) >= 4 and f[0] in ids:
-                free_gb = (float(f[3]) - float(f[2])) / 1024
-                if free_gb < float(self.cfg.get("min_free_gpu_mem_gb", 20)):
-                    self.log(f"[warning] GPU {f[0]} has only {free_gb:.0f} GB free")
-                    p = self.dir / "recon" / "warnings.json"
-                    ws = read_json(p) if p.exists() else []
-                    ws.append({"stage": "recon", "code": "gpu_busy",
-                               "message": f"GPU {f[0]} 只剩 {free_gb:.0f} GB 可用記憶體，可能被其他服務佔用，處理會變慢或失敗。"})
-                    write_json(p, ws)
+        """Stop (instead of competing for memory) when the configured GPU is in use by
+        another service. Runs right before each model subprocess."""
+        from .gpu import check_gpu
+        ok, msg = check_gpu(self.cfg)
+        self.log(msg)
+        if not ok:
+            raise PipelineError(msg.split("\n")[0])
 
     # --------------------------------------------------------------- stages ---
     def _done(self, st: Stage) -> bool:
@@ -182,6 +166,7 @@ class JobRunner:
         extra = []
         raw = out / "spatiallm_raw.txt"
         if not raw.exists():
+            self.gpu_check()  # a busy GPU is an error, not a reason for the geometric fallback
             cmd = _python_cmd(self.cfg["spatiallm_python"]) + [
                 "-m", "pipeline.layout_spatiallm", "infer",
                 "--points", str(self.dir / "aligned" / "scene_points.ply"),

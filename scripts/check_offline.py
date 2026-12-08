@@ -21,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from pipeline.config import load_config, model_dir, offline_env  # noqa: E402
+from pipeline.gpu import check_gpu  # noqa: E402
 
 GUARD = r"""
 import socket
@@ -98,6 +99,12 @@ def main() -> int:
     hub = root / "torch" / "hub"
     dino = [p.name for p in hub.glob("facebookresearch_dinov2*")] if hub.exists() else []
     print(f"torch.hub dinov2 cache: {dino or 'MISSING (run download_models.py)'}")
+
+    ok, msg = check_gpu(cfg)
+    print(msg)
+    if not ok:
+        print("\nnot loading models on a busy GPU; rerun with e.g. GPU_ID=<free index>")
+        return 2
 
     ns = [] if no_netns else netns_prefix()
     print("network isolation:", "unshare -rn (no network namespace)" if ns else "socket guard only")
