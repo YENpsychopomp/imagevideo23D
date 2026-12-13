@@ -51,5 +51,6 @@ min_room_area: 1.5
 label_lang: zh                         # zh | en
 
 # ---- web -----------------------------------------------------------------
-host: 0.0.0.0
+host: 127.0.0.1                        # only this machine (open it through an SSH tunnel);
+                                       # 0.0.0.0 exposes the page, which has no login, to the network
 port: 8000

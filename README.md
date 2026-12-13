@@ -23,12 +23,12 @@ innoconnect-3d-demo/
 │                        rooms.py  furniture.py  scene_builder.py  preview.py
 │                        runner.py（串接各 stage）  config.py  common.py  offline_hub.py
 ├── scripts/             setup_envs.sh  download_models.py  check_offline.py  run_pipeline.py
-│                        spatiallm_docker.sh  vendor_three.sh  selftest_synthetic.py
+│                        start_web.sh  spatiallm_docker.sh  vendor_three.sh  selftest_synthetic.py
 ├── docker/              spatiallm.Dockerfile（主機沒有 CUDA toolkit 時使用）
 ├── third_party/         map-anything、SpatialLM（git clone，commit 固定在 setup_envs.sh）
 ├── assets/              （選用）<category>.glb，會取代程序化家具
 ├── samples/             測試素材（請自行放入）
-├── docs/reference.png   視覺參考
+├── docs/               reference.png（視覺參考）、DEPLOY.md（部署與啟動流程）
 ├── config.yaml          設定（可被環境變數或 config.local.yaml 覆寫）
 └── runs/<job_id>/       每次執行的輸出
 ```
@@ -103,13 +103,20 @@ conda run -n innoconnect-app python scripts/check_offline.py
 
 ## 啟動網頁
 
+完整的每日啟動流程、SSH 通道連線和疑難排解見 **[docs/DEPLOY.md](docs/DEPLOY.md)**。
+
 ```bash
-nvidia-smi                       # 先確認哪張 GPU 有空
-GPU_ID=3 conda run -n innoconnect-app python -m app.main
-# 或：conda run -n innoconnect-app uvicorn app.main:app --host 0.0.0.0 --port 8000
+bash scripts/start_web.sh        # 在伺服器上：檢查埠號 / GPU / 硬碟後啟動
+```
+```bash
+ssh -L 8000:localhost:8000 <user>@<伺服器IP>   # 在自己的電腦上，然後開 http://localhost:8000
 ```
 
-開啟 `http://<主機>:8000`：
+- 預設只接受伺服器本機的連線（`host: 127.0.0.1`），因為網頁沒有登入機制
+- 要讓區網直接連線，可以改成 `HOST=0.0.0.0`，但任何連得到這台伺服器的人都能上傳和檢視
+- 上傳時的暫存檔放在 `runs_dir/.tmp`，不會占用系統碟的 `/tmp`
+
+開啟網頁後：
 
 1. **上傳**：拖放或點選，可多選照片、影片或兩者混合
 2. **進度**：送出後每 2 秒更新一次，依序顯示抽幀 → 3D 重建 → 對齊 → 格局辨識 → 建模 → 完成

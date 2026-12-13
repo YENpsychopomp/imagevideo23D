@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import shutil
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -29,6 +30,10 @@ from pipeline.runner import STAGES, JobRunner  # noqa: E402
 CFG = load_config()
 RUNS = Path(CFG["runs_dir"])
 RUNS.mkdir(parents=True, exist_ok=True)
+# uploads are spooled to a temp file before they are copied into the job folder;
+# keep those (possibly GB-sized videos) next to runs_dir, not on the system disk's /tmp
+(RUNS / ".tmp").mkdir(exist_ok=True)
+tempfile.tempdir = str(RUNS / ".tmp")
 STATIC = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(title="InnoConnect 3D floor plan demo", docs_url=None, redoc_url=None)
