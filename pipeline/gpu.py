@@ -53,7 +53,8 @@ def check_gpu(cfg: dict) -> tuple[bool, str]:
         if g["free_gb"] < need:
             busy.append(g)
     if busy:
-        free = [g["index"] for g in gpus if g["free_gb"] >= need]
+        # most free memory first: that card is the least likely to be taken mid-job
+        free = [g["index"] for g in sorted(gpus, key=lambda g: -g["free_gb"]) if g["free_gb"] >= need]
         hint = (f"可改用：GPU_ID={free[0]}（空閒的有 {', '.join(free)}）" if free
                 else "目前沒有空閒的 GPU，請稍後再試")
         b = busy[0]
