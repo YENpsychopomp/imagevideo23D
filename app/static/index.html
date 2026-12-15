@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>InnoConnect · 住家 3D 平面圖</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="static/style.css">
   <!-- three.js is served from this machine (app/static/vendor), never from a CDN -->
   <script type="importmap">
   {
     "imports": {
-      "three": "/static/vendor/three/build/three.module.js",
-      "three/addons/": "/static/vendor/three/examples/jsm/"
+      "three": "./static/vendor/three/build/three.module.js",
+      "three/addons/": "./static/vendor/three/examples/jsm/"
     }
   }
   </script>
@@ -30,7 +30,7 @@
   <main id="view-upload" class="view">
     <section class="card upload-card">
       <h1>上傳住家照片或影片</h1>
-      <p class="lead">繞房間拍一段 30–60 秒的影片效果最好；也可以上傳多張照片，或照片與影片混合。</p>
+      <p class="lead">繞房間拍一段 30–60 秒的影片效果最好；也可以上傳多張照片，或照片與影片混合。拍攝前請先看<a href="#shoot-guide" class="guide-link">下方的拍攝方式</a>。</p>
 
       <label id="dropzone" class="dropzone" tabindex="0">
         <input id="file-input" type="file" multiple
@@ -47,6 +47,80 @@
         <button id="btn-clear" class="btn ghost" disabled>清除</button>
         <button id="btn-submit" class="btn primary" disabled>開始產生 3D 平面圖</button>
       </div>
+    </section>
+
+    <section id="shoot-guide" class="card guide-card">
+      <details open>
+        <summary><h2>怎麼拍效果最好</h2><span class="guide-toggle" aria-hidden="true"></span></summary>
+
+        <div class="guide-top">
+          <svg class="guide-plan" viewBox="0 0 220 160" role="img"
+               aria-label="俯視示意：從門口出發，沿著牆走一圈回到門口，鏡頭朝向房間對面">
+            <defs>
+              <marker id="g-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M0 0 L10 5 L0 10 z" fill="#2f4a3a"/>
+              </marker>
+              <marker id="g-cam" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto">
+                <path d="M0 0 L10 5 L0 10 z" fill="#b89b78"/>
+              </marker>
+            </defs>
+            <!-- walls, door gap at the bottom -->
+            <path d="M92 146 H14 V14 H206 V146 H128" fill="#f6f4f0" stroke="#4a4a4b" stroke-width="5" stroke-linejoin="miter"/>
+            <path d="M128 146 A36 36 0 0 0 92 110" fill="none" stroke="#b5b1a8" stroke-width="1.5" stroke-dasharray="3 3"/>
+            <!-- furniture -->
+            <rect x="24" y="24" width="52" height="30" rx="3" fill="#e2dccf"/>
+            <rect x="160" y="60" width="34" height="52" rx="3" fill="#e2dccf"/>
+            <!-- walking path along the walls -->
+            <path d="M110 136 H36 Q30 136 30 130 V36 Q30 30 36 30 H184 Q190 30 190 36 V124 Q190 130 184 130 H122"
+                  fill="none" stroke="#2f4a3a" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#g-arrow)"/>
+            <!-- camera directions: facing into the room -->
+            <g stroke="#b89b78" stroke-width="2" marker-end="url(#g-cam)">
+              <line x1="30" y1="84" x2="54" y2="84"/>
+              <line x1="110" y1="30" x2="110" y2="54"/>
+              <line x1="70" y1="136" x2="70" y2="112"/>
+              <line x1="36" y1="36" x2="52" y2="52"/>
+              <line x1="184" y1="36" x2="168" y2="52"/>
+            </g>
+            <circle cx="110" cy="136" r="5" fill="#2f4a3a"/>
+            <text x="110" y="124" text-anchor="middle" class="plan-txt">起點 = 終點</text>
+            <text x="110" y="96" text-anchor="middle" class="plan-txt muted-txt">鏡頭朝房間對面</text>
+          </svg>
+          <ul class="guide-keys">
+            <li><b>沿牆走一圈，回到起點</b>從門口出發，貼著牆繞房間一圈，鏡頭朝向房間對面，最後回到門口。</li>
+            <li><b>慢慢走、慢慢轉</b>大約一秒一步；原地轉一整圈至少 10 秒。太快的畫面會模糊，會被自動丟掉。</li>
+            <li><b>拍到地板和牆腳</b>手機放胸口高度、稍微朝下。系統用地板定出水平，用天花板估算房高；角落多停一下，偶爾往上帶到天花板。</li>
+          </ul>
+        </div>
+
+        <div class="guide-cols">
+          <section class="guide-col">
+            <h3><span class="ftype video">影片</span>推薦</h3>
+            <ul>
+              <li>每個房間 <b>30–60 秒</b>。所有影片合計只取約 120 張影格，整間住家請控制在 <b>3 分鐘內</b>，太長會變稀疏。</li>
+              <li>多個房間：<b>一路穿過門口連續拍</b>最好。分段拍的話，每段的開頭和結尾都要拍到門口兩側，房間才接得起來。</li>
+              <li>手機<b>橫拿</b>，用 <b>1× 主鏡頭</b>，不要變焦。1080p 就夠，畫面會縮到 1024 像素處理。</li>
+            </ul>
+          </section>
+          <section class="guide-col">
+            <h3><span class="ftype photo">照片</span>沒辦法錄影時</h3>
+            <ul>
+              <li>每個房間 <b>20–40 張</b>，依<b>拍攝順序</b>上傳。</li>
+              <li><b>邊走邊拍</b>：每張往旁邊移一步，和前一張重疊一半以上。不要站在原地只轉方向。</li>
+              <li>每個角落朝對角拍一張，再補每面牆的正面。全部用同一顆鏡頭，<b>不要用全景、人像模式或濾鏡</b>。</li>
+            </ul>
+          </section>
+        </div>
+
+        <div class="guide-prep">
+          <h3>拍之前</h3>
+          <ul>
+            <li><b>燈全開</b>，窗簾半開；不要對著明亮的窗戶逆光拍。</li>
+            <li><b>門打開</b>，門的位置才辨識得到。</li>
+            <li>請人和寵物離開畫面；<b>鏡子、大片玻璃</b>盡量少入鏡，會被當成另一個空間。</li>
+            <li>素白的牆很難對位，拍的時候把家具、門框、牆角一起帶進畫面。</li>
+          </ul>
+        </div>
+      </details>
     </section>
 
     <section id="progress-card" class="card progress-card hidden" aria-live="polite">
@@ -119,6 +193,6 @@
     <p class="help">拖曳旋轉 · 滾輪/雙指縮放 · 右鍵/雙指拖曳平移</p>
   </main>
 
-  <script type="module" src="/static/app.js"></script>
+  <script type="module" src="static/app.js"></script>
 </body>
 </html>

@@ -64,7 +64,7 @@ $('#btn-submit').onclick = () => {
   showProgressCard();
   setProgress({ title: '上傳中', pct: 0 });
   const xhr = new XMLHttpRequest();
-  xhr.open('POST', '/api/jobs');
+  xhr.open('POST', 'api/jobs');
   xhr.upload.onprogress = (e) => {
     if (e.lengthComputable) setProgress({ title: `上傳中 ${fmtSize(e.loaded)} / ${fmtSize(e.total)}`, pct: 0, upload: e.loaded / e.total });
   };
@@ -120,7 +120,7 @@ async function pollJob(id) {
   clearTimeout(pollTimer);
   let st;
   try {
-    const r = await fetch(`/api/jobs/${id}`);
+    const r = await fetch(`api/jobs/${id}`);
     st = await r.json();
     if (!r.ok) throw new Error(st.error || r.status);
   } catch (e) {
@@ -133,7 +133,7 @@ async function pollJob(id) {
   setProgress({ title, pct: st.progress || 0, stageIdx: idx, failed: st.state === 'error' });
   showWarnings($('#job-warnings'), st.warnings);
   const log = $('#btn-log');
-  log.href = `/runs/${id}/log.txt`;
+  log.href = `runs/${id}/log.txt`;
   if (st.state === 'error') {
     showError(st.error || '未知錯誤');
     log.classList.remove('hidden');
@@ -154,7 +154,7 @@ async function pollJob(id) {
 async function loadJobList() {
   const ul = $('#job-list');
   try {
-    const jobs = await (await fetch('/api/jobs')).json();
+    const jobs = await (await fetch('api/jobs')).json();
     if (!jobs.length) { ul.innerHTML = '<li class="muted">還沒有完成的模型</li>'; return; }
     ul.innerHTML = '';
     for (const j of jobs) {

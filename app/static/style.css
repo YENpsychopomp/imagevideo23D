@@ -93,6 +93,35 @@ h2 { font-size: 17px; margin: 0 0 12px; }
 .btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
 .btn.block { width: 100%; }
 
+/* ---------- shooting guide ---------- */
+.guide-link { color: var(--accent); text-decoration-color: var(--accent-2); text-underline-offset: 3px; }
+.guide-card details > summary {
+  list-style: none; display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+}
+.guide-card details > summary::-webkit-details-marker { display: none; }
+.guide-card summary h2 { margin: 0; }
+.guide-toggle { width: 10px; height: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; margin-right: 4px; }
+.guide-card details:not([open]) .guide-toggle { transform: rotate(-45deg); }
+.guide-card details[open] > summary { margin-bottom: 16px; }
+.guide-card h3 { font-size: 14px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+.guide-card h3 .ftype { padding: 3px 8px; }
+.guide-card ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; line-height: 1.6; }
+.guide-card li b { font-weight: 650; }
+
+.guide-top { display: grid; grid-template-columns: 220px 1fr; gap: 20px; align-items: center; }
+.guide-plan { width: 100%; height: auto; display: block; }
+.plan-txt { font-size: 10px; font-weight: 700; fill: var(--accent); }
+.plan-txt.muted-txt { fill: #9a7c58; font-weight: 600; }
+.guide-keys { list-style: none; padding: 0 !important; gap: 12px !important; }
+.guide-keys li b { display: block; font-size: 15px; margin-bottom: 1px; }
+.guide-keys li { padding-left: 12px; border-left: 3px solid var(--accent-2); color: #4a4845; }
+.guide-keys li b { color: var(--ink); }
+
+.guide-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.guide-col { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 14px 12px; }
+.guide-prep { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #eef2ee; border: 1px solid #d3ddd5; }
+.guide-prep ul { grid-template-columns: 1fr 1fr; column-gap: 26px; }
+
 /* ---------- progress ---------- */
 .progress-head { display: flex; justify-content: space-between; align-items: baseline; }
 .pct { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
@@ -179,5 +208,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   .tools .group:last-child { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
   .side { top: auto; bottom: 36px; right: 10px; left: 10px; width: auto; max-height: 34%; }
   .steps { grid-template-columns: repeat(3, 1fr); row-gap: 12px; }
+  .guide-top, .guide-cols, .guide-prep ul { grid-template-columns: 1fr; }
+  .guide-plan { max-width: 260px; margin: 0 auto; }
   .help { display: none; }
 }

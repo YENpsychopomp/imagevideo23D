@@ -105,14 +105,14 @@ export async function openViewer(jobId) {
   V.jobId = jobId;
   $('#loading').classList.remove('hidden');
   $('#loading span').textContent = '載入模型中…';
-  const base = `/runs/${encodeURIComponent(jobId)}`;
+  const base = `runs/${encodeURIComponent(jobId)}`;
   $('#btn-download').href = `${base}/scene/scene.glb`;
   $('#btn-download').setAttribute('download', `${jobId}.glb`);
   try {
     const [json, gltf, status] = await Promise.all([
       fetch(`${base}/scene/scene.json`).then((r) => { if (!r.ok) throw new Error('scene.json'); return r.json(); }),
       new GLTFLoader().loadAsync(`${base}/scene/scene.glb`),
-      fetch(`/api/jobs/${encodeURIComponent(jobId)}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+      fetch(`api/jobs/${encodeURIComponent(jobId)}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
     ]);
     V.json = json;
     setupModel(V, gltf.scene, json);
@@ -263,7 +263,7 @@ async function togglePoints(s, on) {
   if (on && !s.pointsLoaded) {
     s.pointsLoaded = true;
     try {
-      const geo = await new PLYLoader().loadAsync(`/runs/${encodeURIComponent(s.jobId)}/aligned/viewer_points.ply`);
+      const geo = await new PLYLoader().loadAsync(`runs/${encodeURIComponent(s.jobId)}/aligned/viewer_points.ply`);
       const mat = new THREE.PointsMaterial({ size: 0.02, vertexColors: geo.hasAttribute('color'), sizeAttenuation: true });
       s.points = new THREE.Points(geo, mat);
       s.points.rotation.x = -Math.PI / 2; // z-up point cloud -> y-up
