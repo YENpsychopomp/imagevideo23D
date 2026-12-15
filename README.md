@@ -172,7 +172,7 @@ python scripts/run_pipeline.py --out runs/my_flat --from-stage 5 --to-stage 5
 | 路徑 | 內容 |
 |---|---|
 | `input/` | 上傳的原始檔（`NNN_` 前綴保留順序） |
-| `frames/*.jpg`、`frames/manifest.json` | 影片以 3 fps 抽幀，用 Laplacian 去掉最模糊的 30%，再用 32×32 縮圖差異去重；影格名額依影片長度分配（總數 `MAX_FRAMES`）。照片依 EXIF 轉正，HEIC 轉 JPG，最多 200 張。長邊縮到 1024 |
+| `frames/*.jpg`、`frames/manifest.json` | 影片以 3 fps 抽幀（分段平行解碼，`decode_workers`），用 Laplacian 去掉最模糊的 30%，但每一秒至少保留最清楚的一張，再用 32×32 縮圖差異去重；影格名額依影片長度分配（總數 `MAX_FRAMES`），並依時間平均挑選。照片依 EXIF 轉正，HEIC 轉 JPG，最多 200 張。長邊縮到 1024 |
 | `recon/points.ply`、`recon/cameras.json` | MapAnything 在 mask 內的世界座標點，顏色取自 `img_no_norm`；每張影格的 OpenCV cam2world pose、intrinsics、`metric_scaling_factor` |
 | `aligned/scene_points.ply`、`viewer_points.ply`、`transform.json` | z 朝上、牆對齊 x/y、地板在 z=0、單位公尺；`viewer_points` 降到 50 萬點以下；`transform.json` 含 4×4 矩陣、scale 與對齊後的相機位姿 |
 | `layout/spatiallm_raw.txt`、`layout/layout.json` | SpatialLM 原始輸出；用 repo 的 `Layout` 類別解析後，做牆端點吸附與去重、類別對應 |
@@ -205,6 +205,7 @@ GLB 的 node 命名：
   - 沒有牆時改用幾何法：occupancy grid（5 cm）→ 外輪廓 → Douglas–Peucker（5 cm）→ 吸附 0°/90°
   - SpatialLM 執行失敗時同樣走幾何法，並記 warning
 - **Stage 5**：
+  - 相距 35 cm 以內、互相重疊的平行牆會合成一道（SpatialLM 有時把一道厚牆的兩面當成兩道牆，`double_wall_gap`）
   - 房間切分：牆依厚度畫進 5 cm grid（門洞也封起來）→ 從外框 flood fill → connected components 大於 1.5 m² 的區塊算一個房間 → shapely 多邊形
   - 房型依房內物件投票：床、馬桶、爐具權重 3，其他 1；面積最大的臥室標為主臥
   - 牆是 box，遇到門窗切段，門窗上方補過樑、窗下方留窗台，不用 CSG

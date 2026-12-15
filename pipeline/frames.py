@@ -1,6 +1,7 @@
 """Stage 1: photos / videos -> frames/*.jpg + frames/manifest.json  (env: app)."""
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -61,40 +62,98 @@ def video_duration(path: str) -> float:
     return float(n / fps) if fps > 0 and n > 0 else 0.0
 
 
-def sample_video(path: str, fps_out: float, long_side: int) -> list[dict]:
-    """Decode at fps_out; keep downscaled frames (as JPEG bytes) + sharpness + thumbnail."""
+def _decode_segment(path: str, t0: float, t1: float, dt: float, fps: float, long_side: int,
+                    use_pts: bool = True) -> list[dict]:
+    """Decode the frames with timestamp in [t0, t1) and keep the first frame at or after
+    each sampling time k*dt. Positions come from each frame's own timestamp
+    (CAP_PROP_POS_MSEC), so seeking and variable frame rate phone videos stay exact."""
+    cap = cv2.VideoCapture(path)
+    if not cap.isOpened():
+        return []
+    if t0 > 0:
+        cap.set(cv2.CAP_PROP_POS_MSEC, max(0.0, t0 - 1.0) * 1000)  # 1 s pre-roll before t0
+    next_t = np.ceil(t0 / dt - 1e-9) * dt
+    out, idx = [], 0
+    while True:
+        if not cap.grab():
+            break
+        t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 if use_pts else idx / fps
+        idx += 1
+        if t >= t1:
+            break
+        if t + 1e-4 < max(t0, next_t):
+            continue
+        ok, frame = cap.retrieve()
+        if ok and frame is not None:
+            frame = _resize_long(frame, long_side)
+            ok2, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
+            if ok2:
+                out.append({"time": t, "sharpness": sharpness(frame), "thumb": _thumb(frame),
+                            "jpg": buf.tobytes(), "size": frame.shape[:2]})
+        while next_t <= t + 1e-4:
+            next_t += dt
+    cap.release()
+    return out
+
+
+def _has_pts(path: str) -> bool:
+    """True if the backend reports per-frame timestamps (needed to split the decode)."""
+    cap = cv2.VideoCapture(path)
+    ts = []
+    for _ in range(5):
+        if not cap.grab():
+            break
+        ts.append(cap.get(cv2.CAP_PROP_POS_MSEC))
+    cap.release()
+    return len(ts) >= 3 and all(b > a for a, b in zip(ts, ts[1:]))
+
+
+def sample_video(path: str, fps_out: float, long_side: int, workers: int | None = None) -> list[dict]:
+    """Decode at fps_out; keep downscaled frames (as JPEG bytes) + sharpness + thumbnail.
+
+    Decoding H.264/HEVC is the slow part (every frame has to be decoded, also the
+    skipped ones), so a long video is split into `workers` time segments decoded in
+    parallel threads (OpenCV releases the GIL while decoding)."""
+    from concurrent.futures import ThreadPoolExecutor
+
     cap = cv2.VideoCapture(path)
     if not cap.isOpened():
         return []
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    step = max(fps / fps_out, 1.0)
-    out, idx, next_t = [], 0, 0.0
-    while True:
-        ok = cap.grab()
-        if not ok:
-            break
-        if idx + 1e-6 >= next_t:
-            ok, frame = cap.retrieve()
-            if ok and frame is not None:
-                frame = _resize_long(frame, long_side)
-                ok2, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
-                if ok2:
-                    out.append({"time": idx / fps, "sharpness": sharpness(frame),
-                                "thumb": _thumb(frame), "jpg": buf.tobytes(),
-                                "size": frame.shape[:2]})
-            next_t += step
-        idx += 1
+    n = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
     cap.release()
-    return out
+    dur = n / fps if n > 0 else 0.0
+    dt = 1.0 / fps_out
+    workers = workers or min(8, os.cpu_count() or 1)
+    if dur < 10 or workers <= 1 or not _has_pts(path):
+        return _decode_segment(path, 0.0, float("inf"), dt, fps, long_side, use_pts=_has_pts(path))
+    edges = np.linspace(0, dur, workers + 1)
+    # align segment starts to the sampling grid so no sample is lost or doubled at a boundary
+    edges = [0.0] + [float(np.ceil(e / dt) * dt) for e in edges[1:-1]] + [float("inf")]
+    with ThreadPoolExecutor(workers) as ex:
+        parts = list(ex.map(lambda i: _decode_segment(path, edges[i], edges[i + 1], dt, fps, long_side),
+                            range(workers)))
+    return sorted((c for p in parts for c in p), key=lambda c: c["time"])
 
 
 def filter_video_frames(cands: list[dict], drop_ratio: float, dedup_thr: float) -> list[dict]:
     if not cands:
         return []
-    # 1) drop the blurriest `drop_ratio`
+    # 1) drop the blurriest `drop_ratio`, but keep the sharpest frame of every second
+    #    that would otherwise lose all its frames (fast turns) so the sequence stays connected
     if len(cands) >= 4 and drop_ratio > 0:
-        thr = np.quantile([c["sharpness"] for c in cands], drop_ratio)
-        cands = [c for c in cands if c["sharpness"] >= thr]
+        sharp = np.array([c["sharpness"] for c in cands])
+        thr = np.quantile(sharp, drop_ratio)
+        floor = 0.25 * float(np.median(sharp))  # below this a frame is unusable anyway
+        keep = sharp >= thr
+        sec = np.array([int(c["time"]) for c in cands])
+        for s in np.unique(sec):
+            idx = np.where(sec == s)[0]
+            if not keep[idx].any():
+                best = idx[np.argmax(sharp[idx])]
+                if sharp[best] >= floor:
+                    keep[best] = True
+        cands = [c for c, k in zip(cands, keep) if k]
     # 2) remove near duplicates (compared to the last kept frame)
     kept = []
     for c in cands:
@@ -124,11 +183,20 @@ def allocate_quota(durations: list[float], total: int) -> list[int]:
     return q.tolist()
 
 
-def _even_subsample(items: list, k: int) -> list:
+def _time_subsample(items: list, k: int) -> list:
+    """Pick k frames spread evenly over time: split the clip into k equal time bins,
+    take the sharpest frame of each non-empty bin, then fill up with the sharpest rest."""
     if len(items) <= k:
         return items
-    idx = np.round(np.linspace(0, len(items) - 1, k)).astype(int)
-    return [items[i] for i in idx]
+    t = np.array([c["time"] for c in items])
+    bins = np.minimum(((t - t.min()) / max(np.ptp(t), 1e-9) * k).astype(int), k - 1)
+    chosen = set()
+    for b in np.unique(bins):
+        idx = np.where(bins == b)[0]
+        chosen.add(int(idx[np.argmax([items[i]["sharpness"] for i in idx])]))
+    rest = sorted(set(range(len(items))) - chosen, key=lambda i: -items[i]["sharpness"])
+    chosen.update(rest[: k - len(chosen)])
+    return [items[i] for i in sorted(chosen)]
 
 
 def load_photo(path: str, long_side: int) -> np.ndarray:
@@ -179,13 +247,14 @@ def run(inputs: list[str], out_dir: str, cfg: dict, log=print) -> dict:
         durations = [video_duration(v) for v in videos]
         quotas = allocate_quota(durations, int(cfg.get("max_frames", 120)))
         for v, dur, q in zip(videos, durations, quotas):
-            cands = sample_video(v, float(cfg.get("video_fps", 3)), long_side)
+            cands = sample_video(v, float(cfg.get("video_fps", 3)), long_side,
+                                 workers=int(cfg.get("decode_workers", 8)))
             if not cands:
                 warn(warnings, "frames", "bad_video", f"影片無法解碼，已略過：{Path(v).name}", log)
                 continue
             kept = filter_video_frames(cands, float(cfg.get("blur_drop_ratio", 0.3)),
                                        float(cfg.get("dedup_threshold", 2.5)))
-            kept = _even_subsample(kept, q)
+            kept = _time_subsample(kept, q)
             log(f"video {Path(v).name}: {dur:.1f}s, {len(cands)} sampled -> {len(kept)} kept (quota {q})")
             for c in kept:
                 frames.append({"source": display_name(v), "type": "video", "time": round(c["time"], 3),
