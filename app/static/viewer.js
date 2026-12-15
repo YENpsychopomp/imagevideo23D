@@ -7,7 +7,6 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 
 const $ = (s) => document.querySelector(s);
 let V = null; // current viewer state
-const TOP_VIEW_CUT = 1.2; // metres: wall height in the top (plan) view
 
 function init() {
   const wrap = $('#canvas-wrap');
@@ -236,14 +235,6 @@ function setView(s, view) {
     s.ortho.position.set(c.x, span * 3, c.z + 1e-4);
     s.controls.target.copy(c);
     s.controls.minPolarAngle = 0;
-    // plan look: cut the walls at 1.2 m so door gaps and window glass show from above
-    // (full-height walls hide them under the lintels); the slider can still change it
-    const cut = $('#cut');
-    const h = Math.min(TOP_VIEW_CUT, parseFloat(cut.max));
-    if (parseFloat(cut.value) > h) {
-      cut.value = String(h);
-      setCut(s, h);
-    }
   } else {
     useCamera(s, s.persp);
     const dist = span / (2 * Math.tan(THREE.MathUtils.degToRad(s.persp.fov / 2))) * 1.15;

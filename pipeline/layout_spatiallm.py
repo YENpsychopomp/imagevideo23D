@@ -139,52 +139,9 @@ def _orient(a, b) -> str:
     return "H" if ang < 4 else ("V" if ang > 86 else "D")
 
 
-def _merge_double_walls(ends: np.ndarray, orient: list[str], nw: int, max_gap: float,
-                        log=print) -> dict[int, int]:
-    """SpatialLM sometimes returns the two faces of one thick wall as two parallel walls
-    (e.g. 30 cm apart between a bedroom and a bathroom). Merge parallel axis-aligned walls
-    closer than `max_gap` that overlap by at least half of the shorter one: the first one
-    moves to the middle line and spans both, the second is absorbed. Endpoints of other
-    walls that ended on either line are moved onto the middle line (a short connector
-    between the two then collapses and is dropped later). Works in place on `ends`.
-    Returns {absorbed wall index: keeper wall index}."""
-    absorbed: dict[int, int] = {}
-    for i in range(nw):
-        if i in absorbed or orient[i] not in ("H", "V"):
-            continue
-        for j in range(i + 1, nw):
-            if j in absorbed or orient[j] != orient[i]:
-                continue
-            ax = 1 if orient[i] == "H" else 0  # the constant coordinate
-            al = 1 - ax                         # the coordinate along the wall
-            ci, cj = ends[i, ax], ends[j, ax]
-            gap = abs(ci - cj)
-            if not (0.03 < gap <= max_gap):
-                continue
-            i0, i1 = sorted((ends[i, al], ends[i + nw, al]))
-            j0, j1 = sorted((ends[j, al], ends[j + nw, al]))
-            overlap = min(i1, j1) - max(i0, j0)
-            if overlap < 0.5 * min(i1 - i0, j1 - j0):
-                continue
-            mid, lo, hi = (ci + cj) / 2, min(i0, j0), max(i1, j1)
-            for k in range(2 * nw):
-                if k % nw in (i, j):
-                    continue
-                if lo - 0.1 <= ends[k, al] <= hi + 0.1 and min(abs(ends[k, ax] - ci), abs(ends[k, ax] - cj)) < 0.03:
-                    ends[k, ax] = mid
-            ends[i, ax] = ends[i + nw, ax] = mid
-            ends[i, al], ends[i + nw, al] = lo, hi
-            absorbed[j] = i
-            log(f"walls: merged parallel walls {i} and {j} ({gap * 100:.0f} cm apart) into one")
-            break
-    return absorbed
-
-
-def snap_walls(walls: list[dict], openings: list[dict], snap: float = 0.10, log=print,
-               double_gap: float = 0.35):
-    """Straighten near-axis walls, merge double walls (two faces of one thick wall),
-    merge wall endpoints closer than `snap` (union-find), drop degenerate / duplicate
-    walls and remap openings."""
+def snap_walls(walls: list[dict], openings: list[dict], snap: float = 0.10, log=print):
+    """Straighten near-axis walls, merge wall endpoints closer than `snap`
+    (union-find), drop degenerate / duplicate walls and remap openings."""
     if not walls:
         return walls, openings
     nw = len(walls)
@@ -198,7 +155,6 @@ def snap_walls(walls: list[dict], openings: list[dict], snap: float = 0.10, log=
         elif o == "V":
             a[0] = b[0] = (a[0] + b[0]) / 2
         orient.append(o)
-    absorbed = _merge_double_walls(ends, orient, nw, double_gap, log) if double_gap > 0 else {}
     orient = orient + orient
 
     parent = list(range(2 * nw))  # 2) union-find on endpoints
@@ -225,8 +181,6 @@ def snap_walls(walls: list[dict], openings: list[dict], snap: float = 0.10, log=
 
     kept, remap = [], {}
     for k, w in enumerate(walls):  # 3) drop degenerate / duplicates
-        if k in absorbed:
-            continue
         a, b = snapped[k].copy(), snapped[k + nw].copy()
         if np.linalg.norm(b - a) < 0.05:
             continue
@@ -245,9 +199,6 @@ def snap_walls(walls: list[dict], openings: list[dict], snap: float = 0.10, log=
         remap[w["id"]] = w["id"]
     for w in kept:
         w.pop("_key", None)
-    for j, i in absorbed.items():  # openings of an absorbed wall go to its keeper
-        if walls[i]["id"] in remap:
-            remap[walls[j]["id"]] = remap[walls[i]["id"]]
     ops = [dict(o, wall_id=remap[o["wall_id"]]) for o in openings if o["wall_id"] in remap]
     log(f"walls: {nw} -> {len(kept)} after snapping/dedup")
     return kept, ops
@@ -370,8 +321,7 @@ def postprocess(layout_dir: str, aligned_dir: str, cfg: dict, log=print,
         ceiling = float(read_json(tpath).get("ceiling_height", ceiling))
 
     openings = lay["doors"] + lay["windows"]
-    walls, openings = snap_walls(lay["walls"], openings, float(cfg.get("wall_snap_dist", 0.10)), log,
-                                 double_gap=float(cfg.get("double_wall_gap", 0.35)))
+    walls, openings = snap_walls(lay["walls"], openings, float(cfg.get("wall_snap_dist", 0.10)), log)
     source = "spatiallm"
     if not walls:
         pcd = o3d.io.read_point_cloud(str(Path(aligned_dir) / "scene_points.ply"))

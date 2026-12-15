@@ -25,7 +25,6 @@ video_fps: 3
 blur_drop_ratio: 0.3                   # drop the blurriest 30 %
 dedup_threshold: 2.5                   # mean abs diff of 32x32 grey thumbnails (0-255)
 frame_long_side: 1024
-decode_workers: 8                      # parallel video decoding threads (stage 1 is decode-bound)
 
 # ---- stage 2: MapAnything ------------------------------------------------
 mapanything_model: facebook/map-anything-apache   # facebook/map-anything is CC-BY-NC (research only)
@@ -44,7 +43,6 @@ spatiallm_model: manycore-research/SpatialLM1.1-Qwen-0.5B
 spatiallm_detect_type: all             # all = walls + doors + windows + boxes
 spatiallm_seed: 42
 wall_snap_dist: 0.10
-double_wall_gap: 0.35                  # merge parallel walls closer than this (two faces of one wall); 0 = off
 
 # ---- stage 5: scene ------------------------------------------------------
 wall_thickness: 0.12

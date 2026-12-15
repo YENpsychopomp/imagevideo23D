@@ -27,7 +27,7 @@ CATEGORY_TO_TYPE = {
     "leisure_table_and_chair_combination": "dining_table",
     "coffee_table": "coffee_table", "side_table": "side_table",
     "desk": "desk", "dressing_table": "desk",
-    "wardrobe": "wardrobe", "bookcase": "wardrobe", "clothes_rack": "coat_rack",
+    "wardrobe": "wardrobe", "bookcase": "wardrobe", "clothes_rack": "wardrobe",
     "tv_cabinet": "tv_cabinet", "nightstand": "nightstand",
     "wine_cabinet": "cabinet", "bathroom_cabinet": "cabinet", "shoe_cabinet": "cabinet",
     "entrance_cabinet": "cabinet", "decorative_cabinet": "cabinet", "washing_cabinet": "cabinet",
@@ -49,7 +49,7 @@ CATEGORY_TO_TYPE = {
 TYPE_LABEL_ZH = {
     "bed": "床", "sofa": "沙發", "chair": "椅子", "stool": "凳子", "dining_table": "餐桌",
     "coffee_table": "茶几", "side_table": "邊桌", "desk": "書桌", "wardrobe": "衣櫃",
-    "cabinet": "櫃子", "coat_rack": "衣帽架", "tv_cabinet": "電視櫃", "nightstand": "床頭櫃", "refrigerator": "冰箱",
+    "cabinet": "櫃子", "tv_cabinet": "電視櫃", "nightstand": "床頭櫃", "refrigerator": "冰箱",
     "washing_machine": "洗衣機", "tv": "電視", "air_conditioner": "冷氣", "toilet": "馬桶",
     "sink": "洗手台", "bathtub": "浴缸", "shower": "淋浴間", "plants": "植栽", "stove": "爐具",
     "range_hood": "抽油煙機", "lamp": "燈具", "panel": "掛飾", "curtain": "窗簾",
@@ -228,35 +228,6 @@ def stool(W, D, H):
     return [("seat", cyl(0, 0, H / 2 - 0.05, H / 2, r * 0.95), "dark_grey"),
             ("post", cyl(0, 0, z0 + 0.02, H / 2 - 0.05, 0.025, 12), "metal"),
             ("foot", cyl(0, 0, z0, z0 + 0.02, r * 0.75), "metal")]
-
-
-def coat_rack(W, D, H):
-    """Coat stand (pole + hooks) for a narrow box; a clothes rail for a wide one."""
-    z0 = -H / 2
-    if max(W, D) > 0.7:  # rail: two uprights, a top bar and two feet along the long side
-        L, along_x = (W, True) if W >= D else (D, False)
-        def at(u, v=0.0):  # u along the rail, v across
-            return (u, v) if along_x else (v, u)
-        p = []
-        for i, u in enumerate((-L / 2 + 0.03, L / 2 - 0.03)):
-            x, y = at(u)
-            p.append((f"upright{i}", cyl(x, y, z0 + 0.03, H / 2 - 0.02, 0.015, 10), "dark_grey"))
-            fx, fy = at(u)
-            p.append((f"foot{i}", box(fx, fy, z0 + 0.015, *((0.05, min(D, W) * 0.9) if along_x else (min(D, W) * 0.9, 0.05)), 0.03), "dark_grey"))
-        bx, by = at(0)
-        p.append(("bar", box(bx, by, H / 2 - 0.02, *((L, 0.03) if along_x else (0.03, L)), 0.03), "dark_grey"))
-        return p
-    r = min(W, D) / 2
-    top = H / 2
-    p = [("base", cyl(0, 0, z0, z0 + 0.03, r * 0.8, 20), "dark_grey"),
-         ("pole", cyl(0, 0, z0 + 0.03, top, 0.018, 10), "dark_grey")]
-    for i in range(4):  # hooks: short arms near the top, pointing out in four directions
-        a = i * np.pi / 2 + np.pi / 4
-        for j, zz in enumerate((top - 0.06, top - 0.28)):
-            L = r * (0.75 if j == 0 else 0.55)
-            p.append((f"hook{i}_{j}", box(np.cos(a) * L / 2, np.sin(a) * L / 2, zz,
-                                          abs(np.cos(a)) * L + 0.02, abs(np.sin(a)) * L + 0.02, 0.02), "dark_grey"))
-    return p
 
 
 def table(W, D, H, top="wood", round_top=False):
@@ -457,7 +428,7 @@ def generic(W, D, H):
 BUILDERS = {
     "bed": bed, "sofa": sofa, "chair": chair, "stool": stool,
     "dining_table": dining_table, "coffee_table": coffee_table, "side_table": side_table, "desk": desk,
-    "wardrobe": wardrobe, "cabinet": cabinet, "coat_rack": coat_rack, "tv_cabinet": tv_cabinet, "nightstand": nightstand,
+    "wardrobe": wardrobe, "cabinet": cabinet, "tv_cabinet": tv_cabinet, "nightstand": nightstand,
     "refrigerator": refrigerator, "washing_machine": washing_machine, "tv": tv,
     "air_conditioner": air_conditioner, "toilet": toilet, "sink": sink, "bathtub": bathtub,
     "shower": shower, "plants": plants, "stove": stove, "range_hood": range_hood, "lamp": lamp,
